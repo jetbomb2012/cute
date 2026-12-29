@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>毛球翻翻樂 · POM POM PAIRS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#673e39;background-color:#fff6e5;background-image:linear-gradient(90deg,#f4ab9226 50%,transparent 50%),linear-gradient(#f4ab9226 50%,transparent 50%);background-size:44px 44px;font:bold 16px "Microsoft JhengHei",sans-serif;text-align:center;display:grid;place-items:center;min-height:100svh}
+main{width:min(92vw,59svh,510px);min-width:min(92vw,330px);padding:20px 0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation;transition:transform .15s}button:active{transform:translateY(3px)}button:focus-visible{outline:4px solid #8d70ca}svg{display:block;width:100%}
+header{display:flex;justify-content:space-between;align-items:center}
+small{font:bold 12px Arial;letter-spacing:3px;color:#aa554c}
+.round{background:#fffdf2;border:2px solid #75463e;border-radius:50%;width:42px;height:42px;padding:8px;box-shadow:0 3px #75463e}
+h1{margin:-3px 0 6px;font-size:clamp(34px,5.4svh,52px);letter-spacing:3px;color:#ff827d;-webkit-text-stroke:3px #713d36;paint-order:stroke fill;filter:drop-shadow(0 3px #fff) drop-shadow(0 2px #743e37)}
+p{margin:12px 0 15px;font-size:15px}
+section{background:#fffdf4;border:3px solid #704137;border-radius:30px;box-shadow:0 6px #cb8b72,0 9px #74453b,0 18px 28px #90503728;padding:3.1%}
+#stats{display:flex;margin:0 0 3%;font-size:14px;align-items:center}
+b{font:bold 19px Arial;margin-left:6px;font-variant-numeric:tabular-nums}
+span+span{border-left:2px solid #f2dbcb}span{flex:1}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:2.6% 2.3%;aspect-ratio:1;padding-bottom:4px}
+.card{background:transparent;padding:0;position:relative;perspective:500px}
+i{display:block;position:absolute;inset:0;transform-style:preserve-3d;transition:transform .32s}
+em{position:absolute;inset:0;border-radius:20%;border:2px solid #824c42;backface-visibility:hidden;box-shadow:0 3px #a66b57,inset 0 4px #ffffff80;display:grid;place-items:center}
+em:first-child{background:#ff9fa4;color:#fff4e2}em:first-child:before{content:"";position:absolute;inset:6%;border:2px dashed #fff9;border-radius:18%}em:first-child svg{width:53%;transform:rotate(-12deg)}
+em+em,.up i{transform:rotateY(180deg)}
+.done em+em{border-color:#509f84;box-shadow:0 3px #509f84}.done em+em:after{content:"✓";position:absolute;right:-3%;top:-5%;background:#509f84;color:white;border-radius:50%;width:21px;height:21px;font:bold 16px/21px Arial}
+@media(hover:hover){button:hover:not(:disabled){transform:translateY(-3px)}}
+#play{margin-top:24px;border-radius:40px;background:#ff787f;color:white;border:3px solid #763e39;box-shadow:inset 0 4px #ffadb0,0 4px #b24b51,0 7px #763e39;padding:11px 36px;font-size:20px;letter-spacing:2px;text-shadow:0 2px #b84c50}
+footer{margin:19px 0 0;font-size:14px}
+dialog{color:inherit;border:3px solid;border-radius:26px;background:#fffaf0;width:min(90vw,355px);padding:24px;line-height:1.7}dialog::backdrop{background:#56332f66}dialog button{border-radius:30px;padding:10px 28px;background:#ffb6b9}dialog svg{width:110px;margin:auto}h2{margin:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><button class="round" id="help" aria-label="玩法">？</button><small>✦ POM POM PAIRS ✦</small><button class="round" id="sound" aria-label="音效"></button></header>
+<h1>毛球翻翻樂</h1>
+<p id="hint" aria-live="polite">找出 8 對動物好朋友！</p>
+<section><div id="stats"><span>配對<b id="pairs">0/8</b></span><span>步數<b id="moves">0</b></span><span>時間<b id="time">0:00</b></span></div>
+<div id="board"></div></section>
+<button id="play">▶ 開始遊戲</button>
+<footer id="best"></footer>
+</main>
+<dialog><div id="info"></div><button id="ok">知道了</button></dialog>
+<script>
+const $=id=>document.getElementById(id),modal=document.querySelector('dialog')
+const svg=body=>'<svg viewBox="0 0 100 100" aria-hidden="true">'+body+'</svg>'
+const paw=svg('<g fill="currentColor"><ellipse cx="19" cy="39" rx="11" ry="15" transform="rotate(-24 19 39)"/><ellipse cx="39" cy="22" rx="10" ry="15"/><ellipse cx="63" cy="22" rx="10" ry="15"/><ellipse cx="82" cy="39" rx="11" ry="15" transform="rotate(24 82 39)"/><path d="M21 69Q50 16 79 69Q89 97 55 87Q50 85 45 87Q11 97 21 69"/></g>')
+const names=['小兔','小貓','小熊','青蛙','小雞','熊貓','小狗','小豬']
+const colors=['#ffe0e7','#ffebbb','#e1dcff','#cef2dd','#ffdfc1','#d2edff','#ffdbce','#f3daff']
+function pet(n){
+const ink='#583831',white='#fffcf4',pink='#ff989e',dark='#534043',fur=[white,'#ffbf68','#ce8a56','#95d88e','#ffda55',white,'#fff2ce','#ffb8be'][n]
+const oval=(x,y,w,h,c,s=0)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+h+'" fill="'+c+'" stroke-width="'+s+'"/>'
+const path=(d,c='none',s=3)=>'<path d="'+d+'" fill="'+c+'" stroke-width="'+s+'"/>'
+const both=a=>a+'<g transform="translate(100) scale(-1 1)">'+a+'</g>'
+let ears=[
+'<g transform="rotate(-13 34 28)">'+oval(34,28,10,23,white,3)+oval(34,25,4,14,pink)+'</g>',
+path('M17 48L19 19Q20 12 26 16L45 32',fur)+path('M24 36L25 23L35 30',pink,0),
+oval(23,32,14,14,fur,3)+oval(23,32,8,8,'#975031'),
+oval(31,34,17,17,fur,3),
+'',oval(22,30,14,14,dark,3),'',path('M16 45Q9 12 21 16L43 27',fur)+path('M21 37L19 23L33 29',pink,0)
+][n]
+let y=n===0?34:26
+let face=path('M13 60 Q13 '+y+' 50 '+y+' Q87 '+y+' 87 60 Q90 87 50 87 Q10 87 13 60Z',fur)
+let detail=[
+path('M55 33Q66 15 70 30Q83 24 81 42Q80 51 66 41Q54 48 55 33','#ff748a',2)+oval(67,36,4,4,pink,2),
+both(path('M40 30l2 7','none',4))+path('M50 28v11','none',4)+both(path('M17 60L7 57M18 66L8 69')),
+oval(50,65,16,12,'#ffdeae'),
+both(oval(31,35,15,15,fur)+oval(31,35,11,11,white)),
+path('M44 26Q37 9 51 21Q61 8 57 26','#ffda55'),
+both(oval(33,54,11,13,dark)),
+both(path('M35 28Q11 13 7 52Q5 70 20 62Q31 53 35 28','#b67750')),
+oval(50,65,14,10,'#fa8493',2)+both(oval(45,65,2,3,ink))
+][n]
+let eyeY=n===3?35:54
+return svg('<g stroke="'+ink+'" stroke-linecap="round" stroke-linejoin="round">'+oval(50,87,31,5,'#64372a20')+both(ears)+face+detail+both(oval(25,65,7,4,pink)+oval(32,eyeY,4.2,5.6,ink)+oval(31,eyeY-2,1.6,1.6,'white'))+
+(n===7?'':n===4?oval(50,62,11,6,'#ff974b',2.5):n===3?path('M37 54Q50 69 63 54'):oval(50,59,4,3,ink)+path('M50 60V63Q46 70 41 64M50 63Q54 70 59 64','none',2.5))+'</g>')
+}
+
+let ctx,on=true,first,locked=true,matched,steps,start,timer,delay,record
+try{record=JSON.parse(localStorage.pomBest)}catch{}
+const format=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+function best(){
+$('best').textContent='★ 最佳紀錄　'+(record?record[0]+' 步 · '+format(record[1]):'等待首次過關')
+}
+function sound(){
+$('sound').setAttribute('aria-pressed',on)
+$('sound').innerHTML=svg('<path fill="currentColor" d="M6 34H25L52 10V90L25 66H6Z"/><path stroke="currentColor" stroke-width="8" stroke-linecap="round" fill="none" d="'+(on?'M65 33Q80 50 65 67M78 18Q105 50 78 82':'M66 36L92 64M92 36L66 64')+'"/>')
+}
+function pop(f){
+if(!on)return
+try{
+ctx??=new AudioContext()
+ctx.resume()
+const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime
+o.frequency.value=f
+o.frequency.exponentialRampToValueAtTime(f*1.5,t+.12)
+g.gain.value=.09
+g.gain.exponentialRampToValueAtTime(.001,t+.18)
+o.connect(g).connect(ctx.destination)
+o.start();o.stop(t+.19)
+}catch{}
+}
+$('sound').onclick=()=>{on=!on;sound();pop(500)}
+function show(title,body,win=false){
+$('info').innerHTML=pet(win?1:0)+'<h2>'+title+'</h2><p>'+body+'</p>'
+$('ok').textContent=win?'再玩一次':'知道了'
+$('ok').onclick=()=>{modal.close();if(win)begin()}
+modal.showModal()
+}
+$('help').onclick=()=>show('怎麼玩？','先用 3 秒記住動物的位置。<br>每翻兩張算一步，配對成功就會留下。<br>找齊 8 對就過關！步數越少越好，同步數時比時間。')
+const deck=[0,1,2,3,4,5,6,7,6,3,0,5,2,7,4,1]
+function flip(c,up){
+c.classList.toggle('up',up)
+c.setAttribute('aria-label','第 '+c.pos+' 張 '+(up?names[c.animal]:'未翻開'))
+}
+function draw(preview){
+$('board').replaceChildren()
+deck.forEach((n,j)=>{
+const c=document.createElement('button')
+c.animal=n;c.pos=j+1;c.disabled=preview
+c.className='card'
+c.innerHTML='<i><em>'+paw+'</em><em style="background:'+colors[n]+'">'+pet(n)+'</em></i>'
+flip(c,true)
+c.onclick=()=>pick(c)
+$('board').append(c)
+})
+}
+function begin(){
+clearInterval(timer);clearTimeout(delay)
+pop(420)
+locked=true;first=null;matched=steps=0
+$('moves').textContent=0;$('pairs').textContent='0/8';$('time').textContent='0:00'
+$('play').textContent='↻ 重新洗牌'
+for(let i=15;i;i--){
+let j=Math.floor(Math.random()*(i+1))
+;[deck[i],deck[j]]=[deck[j],deck[i]]
+}
+draw(true)
+let count=3
+const countdown=()=>{
+if(count){
+$('hint').textContent='記住牠們的位置！ '+count--+' 秒'
+delay=setTimeout(countdown,1000)
+}else{
+for(let c of $('board').children){flip(c,false);c.disabled=false}
+$('hint').textContent='挑兩張牌，找找誰是一對！'
+locked=false;start=Date.now()
+timer=setInterval(()=>$('time').textContent=format(seconds()),250)
+}
+}
+countdown()
+}
+function seconds(){return Math.floor((Date.now()-start)/1000)}
+function pick(c){
+if(locked||c===first||c.disabled)return
+flip(c,true)
+if(!first){first=c;pop(370);return}
+const last=first;first=null
+$('moves').textContent=++steps
+if(last.animal!==c.animal){
+pop(220);locked=true
+$('hint').textContent='再找找看！'
+delay=setTimeout(()=>{flip(c,false);flip(last,false);locked=false},850)
+return
+}
+pop(740)
+for(let a of [last,c]){a.classList.add('done');a.disabled=true}
+$('hint').textContent=names[c.animal]+'找到朋友了！'
+$('pairs').textContent=++matched+'/8'
+if(matched===8){
+locked=true;clearInterval(timer)
+const s=seconds(),fresh=!record||steps<record[0]||steps===record[0]&&s<record[1]
+$('time').textContent=format(s)
+if(fresh){
+record=[steps,s]
+try{localStorage.pomBest=JSON.stringify(record)}catch{}
+best()
+}
+$('hint').textContent='全員到齊，過關啦！'
+$('play').textContent='↻ 再玩一次'
+delay=setTimeout(()=>{if(modal.open)modal.close();show(fresh?'★ 新紀錄！':'全部配對成功！','找齊 8 對好朋友，花了 '+steps+' 步 · '+format(s),true)},450)
+}
+}
+$('play').onclick=begin
+sound();best();draw(true)
+</script></html>
